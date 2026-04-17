@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Simple Obby</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+
+<style>
+html,body{
+  margin:0;
+  overflow:hidden;
+  background:#87ceeb;
+}
+
+#jumpBtn,#joystick{display:none;}
+
+#jumpBtn{
+  position:absolute;
+  bottom:20px;
+  right:20px;
+  width:70px;height:70px;
+  background:#222;color:white;
+  border-radius:50%;
+  text-align:center;line-height:70px;
+}
+
+#joystick{
+  position:absolute;
+  bottom:20px;left:20px;
+  width:120px;height:120px;
+  background:rgba(0,0,0,0.2);
+  border-radius:50%;
+}
+</style>
+</head>
+<body>
+
+<div id="joystick"></div>
+<div id="jumpBtn">JUMP</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+
+<script>
+// Detect mobile
+const isMobile = /Mobi|Android/i.test(navigator.userAgent);
+if(isMobile){
+  joystick.style.display="block";
+  jumpBtn.style.display="block";
+}
+
+// Scene
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+
+// Camera
+const camera = new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.1,1000);
+let camRotY = 0;
+
+// Renderer
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// Light
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,1));
+
+// Player
+const player = new THREE.Mesh(
+  new THREE.BoxGeometry(1,2,1),
+  new THREE.MeshStandardMaterial({color:0x0077ff})
+);
+scene.add(player);
+
+// Physics
+let velocityY = 0;
+let gravity = -0.008;
+let canJump = false;
+
+// Movement
+let move = {x:0,z:0};
+let speed = 0.13;
+
+// Platforms
+const platforms=[];
+function platform(x,z,size){
+  const p = new THREE.Mesh(
+    new THREE.BoxGeometry(size,1,size),
+    new THREE.MeshStandardMaterial({color:0xffffff})
+  );
+  p.position.set(x,0,z);
+  scene.add(p);
+  p.userData.size=size;
+  platforms.push(p);
+}
+
+// Level
+platform(0,0,6);
+platform(0,-8,3);
+platform(2,-14,2);
+platform(-2,-18,2);
+platform(0,-22,2);
+platform(0,-26,2);
+platform(0,-30,5);
+
+// Jump
+function jump(){
+  if(canJump){
+    velocityY = 0.18;
+    canJump = false;
+  }
+}
+jumpBtn.onclick = jump;
+
+// PC controls
+document.addEventListener("keydown",e=>{
+  if(e.key==="w")move.z=-1;
+  if(e.key==="s")move.z=1;
+  if(e.key==="a")move.x=-1;
+  if(e.key==="d")move.x=1;
+  if(e.key===" ")jump();
+});
+
+document.addEventListener("keyup",e=>{
+  if(e.key==="w"||e.key==="s")move.z=0;
+  if(e.key==="a"||e.key==="d")move.x=0;
+});
+
+// Mouse camera
+document.addEventListener("mousemove",e=>{
+  if(!isMobile){
+    camRotY -= e.movementX * 0.002;
+  }
+});
+
+// Mobile joystick
+joystick.addEventListener("touchmove", e=>{
+  let t=e.touches[0];
+  let r=joystick.getBoundingClientRect();
+  move.x=(t.clientX-r.left-60)/60;
+  move.z=(t.clientY-r.top-60)/60;
+});
+joystick.addEventListener("touchend",()=>{
+  move.x=0; move.z=0;
+});
+
+// Collision
+function collide(p){
+  let size=p.userData.size;
+  let dx=Math.abs(player.position.x-p.position.x);
+  let dz=Math.abs(player.position.z-p.position.z);
+
+  if(dx<size/2 && dz<size/2){
+    if(player.position.y<=2 && velocityY<=0){
+      player.position.y=2;
+      velocityY=0;
+      canJump=true;
+    }
+  }
+}
+
+// Loop
+function animate(){
+  requestAnimationFrame(animate);
+
+  let dirX = Math.sin(camRotY);
+  let dirZ = Math.cos(camRotY);
+
+  player.position.x += (move.x*dirZ + move.z*dirX)*speed;
+  player.position.z += (move.z*dirZ - move.x*dirX)*speed;
+
+  velocityY += gravity;
+  player.position.y += velocityY;
+
+  canJump=false;
+  platforms.forEach(collide);
+
+  if(player.position.y < -10){
+    player.position.set(0,2,0);
+  }
+
+  camera.position.x = player.position.x - Math.sin(camRotY)*10;
+  camera.position.z = player.position.z - Math.cos(camRotY)*10;
+  camera.position.y = player.position.y + 5;
+  camera.lookAt(player.position);
+
+  renderer.render(scene,camera);
+}
+
+player.position.set(0,2,0);
+animate();
+
+// Resize
+window.addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+
+</body>
+</html>
